@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "GLaDOS 每日自动签到",
+  "version": "1.0.0",
+  "description": "GLaDOS (glados.cloud) 每日零点自动签到 + 启动补签，纯本地运行，复用浏览器登录态。",
+  "permissions": [
+    "alarms",
+    "storage",
+    "notifications"
+  ],
+  "host_permissions": [
+    "https://glados.cloud/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "GLaDOS 自动签到",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://glados.cloud/console/checkin*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

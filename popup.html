@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>GLaDOS 自动签到</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      width: 320px;
+      font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+      background: #f8f7f4;
+      color: #1f2328;
+      padding: 14px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .title {
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #e5e7eb;
+      color: #4b5563;
+    }
+    .badge.ok {
+      background: #dcfce7;
+      color: #15803d;
+    }
+    .badge.warn {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e7e5e4;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      padding: 4px 0;
+    }
+    .label {
+      color: #6b7280;
+    }
+    .value {
+      font-weight: 500;
+      text-align: right;
+      max-width: 190px;
+      word-break: break-word;
+    }
+    .msg-box {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #f3f4f6;
+      font-size: 12px;
+      color: #374151;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      padding: 6px 0;
+    }
+    .toggle-row + .toggle-row {
+      border-top: 1px solid #f3f4f6;
+    }
+    input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: #18181b;
+      cursor: pointer;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    button {
+      flex: 1;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover {
+      opacity: 0.9;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background: #18181b;
+      color: #ffffff;
+    }
+    .btn-secondary {
+      background: #ffffff;
+      color: #18181b;
+      border: 1px solid #d6d3d1;
+    }
+    .footer-tip {
+      margin-top: 8px;
+      font-size: 11px;
+      color: #78716c;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">GLaDOS 自动签到</div>
+    <span id="statusBadge" class="badge">加载中...</span>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span class="label">上次签到日期</span>
+      <span id="lastDate" class="value">-</span>
+    </div>
+    <div class="row">
+      <span class="label">最近执行时间</span>
+      <span id="lastTime" class="value">-</span>
+    </div>
+    <div class="row">
+      <span class="label">剩余天数</span>
+      <span id="leftDays" class="value">-</span>
+    </div>
+    <div class="row">
+      <span class="label">下次零点定时</span>
+      <span id="nextRun" class="value">-</span>
+    </div>
+    <div id="lastMsg" class="msg-box">尚未执行签到</div>
+  </div>
+
+  <div class="card">
+    <label class="toggle-row">
+      <span>启用每日自动签到 &amp; 启动补签</span>
+      <input id="autoEnabled" type="checkbox" checked />
+    </label>
+    <label class="toggle-row">
+      <span>签到结果系统通知</span>
+      <input id="notifyEnabled" type="checkbox" checked />
+    </label>
+  </div>
+
+  <div class="actions">
+    <button id="checkinBtn" class="btn-primary">立即签到</button>
+    <button id="openPageBtn" class="btn-secondary">打开签到页</button>
+  </div>
+
+  <div class="footer-tip">纯本地运行 · 自动复用 Edge 登录状态</div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

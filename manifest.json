@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "GLaDOS 每日自动签到",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "GLaDOS (glados.cloud) 每日零点自动签到 + 启动补签，纯本地运行，复用浏览器登录态。",
   "permissions": [
     "alarms",
@@ -31,7 +31,7 @@
   "content_scripts": [
     {
       "matches": [
-        "https://glados.cloud/console/checkin*"
+        "https://glados.cloud/*"
       ],
       "js": [
         "content.js"

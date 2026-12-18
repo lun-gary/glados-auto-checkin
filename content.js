@@ -1,10 +1,11 @@
 /**
- * 兜底脚本：仅在后台脚本主动打开带 #glados-auto-checkin 锚点的签到页时运行
- * 平时你自己浏览 GLaDOS 网页时不会触发任何操作。
+ * 1. 平时你手动打开 GLaDOS 任意页面时，如果今天尚未签到，会通知后台立刻补签（应对连完校园网后打开网页的场景）。
+ * 2. 当后台脚本主动打开带 #glados-auto-checkin 锚点的签到页时，执行兜底模拟点击 Checkin 按钮。
  */
 (function () {
   const AUTO_HASH = '#glados-auto-checkin';
   if (window.location.hash !== AUTO_HASH) {
+    chrome.runtime.sendMessage({ type: 'PAGE_VISITED' }).catch(() => {});
     return;
   }
 

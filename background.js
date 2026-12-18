@@ -6,6 +6,10 @@ const AUTO_CHECKIN_HASH = '#glados-auto-checkin';
 const ALARM_DAILY = 'glados-daily-checkin';
 const ALARM_WATCHDOG = 'glados-watchdog-check';
 const ALARM_STARTUP_DELAY = 'glados-startup-delay';
+const ALARM_RETRY = 'glados-fast-retry';
+
+// 断网 / 校园网未认证等临时失败时的快速重试间隔（分钟）
+const RETRY_DELAYS_MINUTES = [1, 2, 3, 5, 5];
 
 const DEFAULT_SETTINGS = {
   autoEnabled: true,
@@ -79,12 +83,34 @@ async function getState() {
     'lastMessage',
     'lastPoints',
     'leftDays',
-    'nextScheduledTime'
+    'nextScheduledTime',
+    'retryCount',
+    'retryDate'
   ]);
   return {
     ...DEFAULT_SETTINGS,
     ...data
   };
+}
+
+/**
+ * 失败后安排短周期快速重试（应对开机后尚未认证校园网/Wi-Fi 的场景）
+ */
+async function scheduleFastRetry(today) {
+  const data = await chrome.storage.local.get(['retryCount', 'retryDate']);
+  const count = data.retryDate === today ? (data.retryCount || 0) : 0;
+  if (count >= RETRY_DELAYS_MINUTES.length) {
+    return null;
+  }
+  const delayMin = RETRY_DELAYS_MINUTES[count];
+  await chrome.alarms.create(ALARM_RETRY, { when: Date.now() + delayMin * 60 * 1000 });
+  await chrome.storage.local.set({ retryCount: count + 1, retryDate: today });
+  return delayMin;
+}
+
+async function clearFastRetry() {
+  await chrome.alarms.clear(ALARM_RETRY);
+  await chrome.storage.local.set({ retryCount: 0 });
 }
 
 function sendNotification(title, message) {
@@ -133,6 +159,15 @@ async function fetchAccountStatus() {
  * 方案 A：后台直接调用签到接口
  */
 async function checkinViaApi() {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return {
+      ok: false,
+      needFallback: false,
+      status: 'error',
+      message: '当前处于离线状态，联网后将自动补签'
+    };
+  }
+
   const response = await fetch(CHECKIN_API, {
     method: 'POST',
     credentials: 'include',
@@ -142,6 +177,16 @@ async function checkinViaApi() {
     },
     body: JSON.stringify({ token: 'glados.cloud' })
   });
+
+  // 校园网 / 公共 Wi-Fi 未认证时通常会把请求重定向到认证页，不应进入页面点击兜底
+  if (response.url && !response.url.startsWith('https://glados.cloud/')) {
+    return {
+      ok: false,
+      needFallback: false,
+      status: 'error',
+      message: '检测到网络被重定向（可能尚未完成校园网/Wi-Fi 认证），稍后将自动补签'
+    };
+  }
 
   const contentType = response.headers.get('content-type') || '';
   if (!contentType.includes('application/json')) {
@@ -292,15 +337,16 @@ async function performCheckin({ manual = false } = {}) {
     try {
       result = await checkinViaApi();
     } catch (err) {
+      // 网络断开、DNS 失败或校园网未认证导致的连接异常，不盲目打开后台标签页，直接走快速重试
       result = {
         ok: false,
-        needFallback: true,
+        needFallback: false,
         status: 'error',
-        message: `网络请求失败: ${err.message}`
+        message: `网络未就绪或尚未完成 Wi-Fi 认证 (${err.message})`
       };
     }
 
-    // 如果接口被风控/拦截，自动尝试打开后台页面模拟点击
+    // 仅在确实连上了 glados.cloud 但被风控/拦截时，才尝试后台页面模拟点击
     if (!result.ok && result.needFallback) {
       result = await checkinViaPageTab();
     }
@@ -308,10 +354,22 @@ async function performCheckin({ manual = false } = {}) {
     const accountStatus = result.ok ? await fetchAccountStatus() : null;
     const nowText = formatLocalTime();
 
+    let finalMessage = result.message;
+    if (result.ok) {
+      await clearFastRetry();
+    } else if (result.status !== 'need_login' && state.autoEnabled) {
+      const retryMin = await scheduleFastRetry(today);
+      if (retryMin !== null) {
+        finalMessage = `${result.message}，将于 ${retryMin} 分钟后自动重试`;
+      } else {
+        finalMessage = `${result.message}，后续每 30 分钟自动巡检补签`;
+      }
+    }
+
     const updates = {
       lastAttemptTime: nowText,
       lastStatus: result.status,
-      lastMessage: result.message
+      lastMessage: finalMessage
     };
 
     if (result.ok) {
@@ -364,13 +422,29 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === ALARM_DAILY) {
     await setupAlarms(); // 预约下一个 00:05
     await performCheckin({ manual: false });
-  } else if (alarm.name === ALARM_WATCHDOG || alarm.name === ALARM_STARTUP_DELAY) {
+  } else if (
+    alarm.name === ALARM_WATCHDOG ||
+    alarm.name === ALARM_STARTUP_DELAY ||
+    alarm.name === ALARM_RETRY
+  ) {
     await performCheckin({ manual: false });
   }
 });
 
-// 4. 响应 Popup 页面发来的消息
+// 3.5 网络恢复在线事件（Service Worker 存活时可立即感知并补签）
+self.addEventListener('online', () => {
+  chrome.alarms.create(ALARM_STARTUP_DELAY, { when: Date.now() + 3000 });
+});
+
+// 4. 响应 Popup 和 Content Script 发来的消息
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type === 'PAGE_VISITED') {
+    performCheckin({ manual: false }).then((result) => {
+      sendResponse(result);
+    });
+    return true;
+  }
+
   if (message?.type === 'GET_STATE') {
     getState().then((state) => {
       sendResponse({
